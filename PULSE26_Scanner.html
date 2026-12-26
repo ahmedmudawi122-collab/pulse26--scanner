@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071326">
+<title>PULSE 26 | QR Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+:root{color-scheme:dark;--blue:#2788ff;--bg:#071326;--glass:rgba(8,25,48,.88);--border:rgba(111,174,255,.25);--muted:#a9bad0;--white:#f4f8ff;--green:#27d99b;--red:#ff6478}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:22px 14px;display:grid;place-items:center;font-family:'Cairo',sans-serif;color:var(--white);background:radial-gradient(circle at 50% 0%,#123d70 0,transparent 45%),linear-gradient(135deg,#030d1d,#071326 65%,#0a2040)}
+.wrap{width:100%;max-width:520px}.brand{text-align:center;margin-bottom:18px}.logo{width:58px;height:58px;margin:auto auto 9px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(145deg,#319aff,#0752bd);box-shadow:0 8px 35px #1977ff59;font-size:25px;font-weight:900}.brand h1{font-size:27px;margin:0;font-weight:900;letter-spacing:1px}.brand p{font-size:11px;color:#c0d1e8;margin:3px 0}.card{padding:22px 18px;border:1px solid var(--border);border-radius:23px;background:var(--glass);box-shadow:0 20px 65px #0007;backdrop-filter:blur(18px)}h2{text-align:center;font-size:19px;margin:0 0 6px}.sub{text-align:center;font-size:12px;color:var(--muted);margin:0 0 18px}.hint{font-size:12px;line-height:1.9;color:#c6d8ef;text-align:center;padding:11px;border:1px solid #8fb7e62b;background:#ffffff08;border-radius:13px;margin-bottom:15px}button{font-family:inherit;width:100%;border:0;border-radius:13px;padding:13px 15px;font-size:13px;font-weight:900;color:white;background:linear-gradient(135deg,#268cff,#0759c7);box-shadow:0 7px 22px #1877ff35;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.secondary{margin-top:9px;background:#ffffff0d;border:1px solid #8fb7e633;box-shadow:none;color:#dceaff}#reader{width:100%;overflow:hidden;border-radius:14px;margin-top:14px}#reader video{border-radius:12px}.status{text-align:center;font-size:12px;line-height:1.8;margin-top:13px;color:#a9bad0;min-height:24px}.status.error{color:#ff8292}.status.success{color:#55e6b5}.foot{text-align:center;color:#8197b2;font-size:10px;margin-top:16px;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="brand"><div class="logo">P</div><h1>PULSE <span style="color:#50a5ff">26</span></h1><p>SMART ATTENDANCE SCANNER</p></header>
+ <main class="card"><h2>ماسح رمز الحضور</h2><p class="sub">وجّه الكاميرا نحو رمز QR الظاهر في شاشة المشرف</p>
+  <div class="hint">اضغط تشغيل الكاميرا واسمح للمتصفح باستخدامها. بعد قراءة الرمز سيتم إرساله تلقائياً إلى نظام PULSE 26 للتحقق من حضورك.</div>
+  <button id="startBtn" type="button">تشغيل الكاميرا</button>
+  <div id="reader"></div>
+  <div id="status" class="status">الماسح جاهز للتشغيل.</div>
+  <button id="closeBtn" class="secondary" type="button">إغلاق النافذة</button>
+ </main>
+ <div class="foot">POWERED BY ARCHIVE 26</div>
+</div>
+<script>
+'use strict';
+let scanner=null,starting=false,finished=false;
+const startBtn=document.getElementById('startBtn'),statusBox=document.getElementById('status');
+function status(text,type){statusBox.textContent=text;statusBox.className='status '+(type||'')}
+function stopCamera(){if(!scanner)return Promise.resolve();const current=scanner;scanner=null;return current.stop().catch(()=>{}).then(()=>{try{current.clear()}catch(e){}})}
+async function startCamera(){
+ if(starting||scanner||finished)return;
+ if(!window.Html5Qrcode){status('تعذر تحميل مكتبة الماسح. تحقق من اتصال الإنترنت ثم أعد فتح الصفحة.','error');return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status('المتصفح لا يدعم تشغيل الكاميرا هنا. افتح الصفحة في Chrome عبر HTTPS.','error');return}
+ starting=true;startBtn.disabled=true;status('جارٍ طلب إذن الكاميرا...');
+ try{
+  scanner=new Html5Qrcode('reader');
+  await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:240,height:240},aspectRatio:1.0},async decoded=>{
+   if(finished)return;finished=true;startBtn.disabled=true;status('تمت قراءة الرمز. جارٍ إرساله إلى PULSE 26...','success');
+   await stopCamera();
+   if(!window.opener||window.opener.closed){status('تعذر العثور على نافذة PULSE 26 الأصلية. أغلق هذه الصفحة وافتح الماسح من داخل حسابك.','error');finished=false;startBtn.disabled=false;return}
+   window.opener.postMessage({type:'PULSE26_QR_SCANNED',payload:String(decoded)},'*');
+   status('تم إرسال الرمز. يمكنك الرجوع إلى نافذة PULSE 26.','success');
+   setTimeout(()=>window.close(),900);
+  },()=>{});
+  status('الكاميرا تعمل. وجّهها نحو رمز QR.','success');
+ }catch(err){
+  scanner=null;const n=err&&err.name;let msg='تعذر تشغيل الكاميرا. تأكد من السماح باستخدامها.';
+  if(n==='NotAllowedError'||n==='SecurityError')msg='لم تسمح للمتصفح باستخدام الكاميرا. اضغط رمز القفل بجوار العنوان واسمح بالكاميرا.';
+  else if(n==='NotFoundError')msg='لم يتم العثور على كاميرا في هذا الجهاز.';
+  else if(n==='NotReadableError')msg='الكاميرا مستخدمة بواسطة تطبيق آخر. أغلقه وحاول مجدداً.';
+  status(msg,'error');startBtn.disabled=false;
+ }finally{starting=false}
+}
+startBtn.addEventListener('click',startCamera);
+document.getElementById('closeBtn').addEventListener('click',()=>{stopCamera().finally(()=>window.close())});
+window.addEventListener('beforeunload',()=>{if(scanner){try{scanner.stop()}catch(e){}}});
+</script>
+</body>
+</html>
