@@ -16,9 +16,11 @@
 <body>
 <div class="wrap">
  <header class="brand"><div class="logo">P</div><h1>PULSE <span style="color:#50a5ff">26</span></h1><p>SMART ATTENDANCE SCANNER</p></header>
- <main class="card"><h2>ماسح رمز الحضور</h2><p class="sub">وجّه الكاميرا نحو رمز QR الظاهر في شاشة المشرف</p>
-  <div class="hint">اضغط تشغيل الكاميرا واسمح للمتصفح باستخدامها. بعد قراءة الرمز سيتم إرساله تلقائياً إلى نظام PULSE 26 للتحقق من حضورك.</div>
-  <button id="startBtn" type="button">تشغيل الكاميرا</button>
+ <main class="card"><h2>ماسح رمز الحضور</h2><p class="sub">امسح الرمز بالكاميرا أو اختر صورة QR من معرض الهاتف</p>
+  <div class="hint">يمكنك تشغيل الكاميرا أو اختيار صورة واضحة تحتوي على رمز QR. سيتم إرسال الرمز إلى PULSE 26 للتحقق من صلاحيته وتسجيل حضورك.</div>
+  <button id="startBtn" type="button">تشغيل الكاميرا والمسح المباشر</button>
+  <input id="imageInput" type="file" accept="image/*" hidden>
+  <button id="imageBtn" class="secondary" type="button">رفع صورة QR من الهاتف</button>
   <div id="reader"></div>
   <div id="status" class="status">الماسح جاهز للتشغيل.</div>
   <button id="closeBtn" class="secondary" type="button">إغلاق النافذة</button>
@@ -28,9 +30,28 @@
 <script>
 'use strict';
 let scanner=null,starting=false,finished=false;
-const startBtn=document.getElementById('startBtn'),statusBox=document.getElementById('status');
+const startBtn=document.getElementById('startBtn'),statusBox=document.getElementById('status'),imageInput=document.getElementById('imageInput'),imageBtn=document.getElementById('imageBtn');
 function status(text,type){statusBox.textContent=text;statusBox.className='status '+(type||'')}
 function stopCamera(){if(!scanner)return Promise.resolve();const current=scanner;scanner=null;return current.stop().catch(()=>{}).then(()=>{try{current.clear()}catch(e){}})}
+
+async function sendDecoded(decoded){
+ if(finished)return;finished=true;startBtn.disabled=true;imageBtn.disabled=true;status('تمت قراءة الرمز. جارٍ إرساله إلى PULSE 26...','success');
+ await stopCamera();
+ if(!window.opener||window.opener.closed){status('تعذر العثور على نافذة PULSE 26 الأصلية. افتح الماسح من داخل حسابك.','error');finished=false;startBtn.disabled=false;imageBtn.disabled=false;return}
+ window.opener.postMessage({type:'PULSE26_QR_SCANNED',payload:String(decoded)},'*');
+ status('تم إرسال الرمز. يمكنك الرجوع إلى نافذة PULSE 26.','success');setTimeout(()=>window.close(),900);
+}
+async function scanImage(file){
+ if(!file)return;if(!window.Html5Qrcode){status('تعذر تحميل مكتبة قراءة الصور. تحقق من الإنترنت.','error');return}
+ imageBtn.disabled=true;startBtn.disabled=true;status('جارٍ قراءة رمز QR من الصورة...');
+ let reader;
+ try{reader=new Html5Qrcode('reader');const decoded=await reader.scanFile(file,true);await sendDecoded(decoded)}
+ catch(err){status('لم نعثر على رمز QR واضح في الصورة. جرّب صورة أوضح وبإضاءة جيدة.','error');imageBtn.disabled=false;startBtn.disabled=false}
+ finally{if(reader){try{reader.clear()}catch(e){}}}
+}
+imageBtn.addEventListener('click',()=>imageInput.click());
+imageInput.addEventListener('change',()=>{const file=imageInput.files&&imageInput.files[0];if(file)scanImage(file);imageInput.value=''});
+
 async function startCamera(){
  if(starting||scanner||finished)return;
  if(!window.Html5Qrcode){status('تعذر تحميل مكتبة الماسح. تحقق من اتصال الإنترنت ثم أعد فتح الصفحة.','error');return}
@@ -39,12 +60,7 @@ async function startCamera(){
  try{
   scanner=new Html5Qrcode('reader');
   await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:240,height:240},aspectRatio:1.0},async decoded=>{
-   if(finished)return;finished=true;startBtn.disabled=true;status('تمت قراءة الرمز. جارٍ إرساله إلى PULSE 26...','success');
-   await stopCamera();
-   if(!window.opener||window.opener.closed){status('تعذر العثور على نافذة PULSE 26 الأصلية. أغلق هذه الصفحة وافتح الماسح من داخل حسابك.','error');finished=false;startBtn.disabled=false;return}
-   window.opener.postMessage({type:'PULSE26_QR_SCANNED',payload:String(decoded)},'*');
-   status('تم إرسال الرمز. يمكنك الرجوع إلى نافذة PULSE 26.','success');
-   setTimeout(()=>window.close(),900);
+   await sendDecoded(decoded);
   },()=>{});
   status('الكاميرا تعمل. وجّهها نحو رمز QR.','success');
  }catch(err){
