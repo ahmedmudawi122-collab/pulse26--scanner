@@ -2,89 +2,363 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#071326">
 <title>PULSE 26 | QR Scanner</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
-:root{color-scheme:dark;--blue:#2788ff;--bg:#071326;--glass:rgba(8,25,48,.88);--border:rgba(111,174,255,.25);--muted:#a9bad0;--white:#f4f8ff;--green:#27d99b;--red:#ff6478}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:22px 14px;display:grid;place-items:center;font-family:'Cairo',sans-serif;color:var(--white);background:radial-gradient(circle at 50% 0%,#123d70 0,transparent 45%),linear-gradient(135deg,#030d1d,#071326 65%,#0a2040)}
-.wrap{width:100%;max-width:520px}.brand{text-align:center;margin-bottom:18px}.logo{width:58px;height:58px;margin:auto auto 9px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(145deg,#319aff,#0752bd);box-shadow:0 8px 35px #1977ff59;font-size:25px;font-weight:900}.brand h1{font-size:27px;margin:0;font-weight:900;letter-spacing:1px}.brand p{font-size:11px;color:#c0d1e8;margin:3px 0}.card{padding:22px 18px;border:1px solid var(--border);border-radius:23px;background:var(--glass);box-shadow:0 20px 65px #0007;backdrop-filter:blur(18px)}h2{text-align:center;font-size:19px;margin:0 0 6px}.sub{text-align:center;font-size:12px;color:var(--muted);margin:0 0 18px}.hint{font-size:12px;line-height:1.9;color:#c6d8ef;text-align:center;padding:11px;border:1px solid #8fb7e62b;background:#ffffff08;border-radius:13px;margin-bottom:15px}button{font-family:inherit;width:100%;border:0;border-radius:13px;padding:13px 15px;font-size:13px;font-weight:900;color:white;background:linear-gradient(135deg,#268cff,#0759c7);box-shadow:0 7px 22px #1877ff35;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.secondary{margin-top:9px;background:#ffffff0d;border:1px solid #8fb7e633;box-shadow:none;color:#dceaff}#reader{width:100%;overflow:hidden;border-radius:14px;margin-top:14px}#reader video{border-radius:12px}.status{text-align:center;font-size:12px;line-height:1.8;margin-top:13px;color:#a9bad0;min-height:24px}.status.error{color:#ff8292}.status.success{color:#55e6b5}.foot{text-align:center;color:#8197b2;font-size:10px;margin-top:16px;letter-spacing:1px}
+:root{color-scheme:dark;--blue:#2788ff;--bg:#071326;--glass:rgba(8,25,48,.9);--border:rgba(111,174,255,.25);--muted:#a9bad0;--white:#f4f8ff;--green:#27d99b;--red:#ff7185}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:20px 14px;display:grid;place-items:center;font-family:'Cairo',sans-serif;color:var(--white);background:radial-gradient(circle at 50% 0%,#123d70 0,transparent 45%),linear-gradient(135deg,#030d1d,#071326 65%,#0a2040)}
+.wrap{width:100%;max-width:520px}
+.brand{text-align:center;margin-bottom:17px}
+.logo{width:58px;height:58px;margin:0 auto 9px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(145deg,#319aff,#0752bd);box-shadow:0 8px 35px #1977ff59;font-size:25px;font-weight:900}
+.brand h1{font-size:27px;margin:0;font-weight:900;letter-spacing:1px}
+.brand p{font-size:11px;color:#c0d1e8;margin:3px 0}
+.card{padding:21px 17px;border:1px solid var(--border);border-radius:23px;background:var(--glass);box-shadow:0 20px 65px #0007;backdrop-filter:blur(18px)}
+h2{text-align:center;font-size:19px;margin:0 0 6px}
+.sub{text-align:center;font-size:12px;color:var(--muted);margin:0 0 17px}
+.hint{font-size:12px;line-height:1.9;color:#c6d8ef;text-align:center;padding:11px;border:1px solid #8fb7e62b;background:#ffffff08;border-radius:13px;margin-bottom:14px}
+button{font-family:inherit;width:100%;border:0;border-radius:13px;padding:13px 15px;font-size:13px;font-weight:900;color:white;background:linear-gradient(135deg,#268cff,#0759c7);box-shadow:0 7px 22px #1877ff35;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
+.secondary{margin-top:9px;background:#ffffff0d;border:1px solid #8fb7e633;box-shadow:none;color:#dceaff}
+#reader{width:100%;overflow:hidden;border-radius:14px;margin-top:14px;min-height:0}
+#reader video{width:100%!important;max-height:58vh;object-fit:cover;border-radius:12px}
+#reader__scan_region{min-height:220px}
+#reader__dashboard_section_csr button{width:auto;margin:5px}
+.status{text-align:center;font-size:12px;line-height:1.9;margin-top:13px;color:#a9bad0;min-height:25px}
+.status.error{color:#ff8292}
+.status.success{color:#55e6b5}
+.foot{text-align:center;color:#8197b2;font-size:10px;margin-top:15px;letter-spacing:1px}
 </style>
 </head>
 <body>
+
 <div class="wrap">
- <header class="brand"><div class="logo">P</div><h1>PULSE <span style="color:#50a5ff">26</span></h1><p>SMART ATTENDANCE SCANNER</p></header>
- <main class="card"><h2>ماسح رمز الحضور</h2><p class="sub">امسح الرمز بالكاميرا أو اختر صورة QR من معرض الهاتف</p>
-  <div class="hint">يمكنك تشغيل الكاميرا أو اختيار صورة واضحة تحتوي على رمز QR. سيتم إرسال الرمز إلى PULSE 26 للتحقق من صلاحيته وتسجيل حضورك.</div>
+ <header class="brand">
+  <div class="logo">P</div>
+  <h1>PULSE <span style="color:#50a5ff">26</span></h1>
+  <p>SMART ATTENDANCE SCANNER</p>
+ </header>
+
+ <main class="card">
+  <h2>ماسح رمز الحضور</h2>
+  <p class="sub">امسح الرمز بالكاميرا أو اختر صورة QR من معرض الهاتف</p>
+
+  <div class="hint">
+   اضغط تشغيل الكاميرا واسمح لمتصفح Chrome باستخدام الكاميرا.
+   وجّه الرمز داخل الإطار حتى تتم قراءته تلقائياً.
+  </div>
+
   <button id="startBtn" type="button">تشغيل الكاميرا والمسح المباشر</button>
+
   <input id="imageInput" type="file" accept="image/*" hidden>
+
   <button id="imageBtn" class="secondary" type="button">رفع صورة QR من الهاتف</button>
+
   <div id="reader"></div>
+
   <div id="status" class="status">الماسح جاهز للتشغيل.</div>
+
   <button id="closeBtn" class="secondary" type="button">إغلاق النافذة</button>
  </main>
+
  <div class="foot">POWERED BY ARCHIVE 26</div>
 </div>
+
 <script>
 'use strict';
-let scanner=null,starting=false,finished=false;
-const startBtn=document.getElementById('startBtn'),statusBox=document.getElementById('status'),imageInput=document.getElementById('imageInput'),imageBtn=document.getElementById('imageBtn');
-function status(text,type){statusBox.textContent=text;statusBox.className='status '+(type||'')}
-function stopCamera(){if(!scanner)return Promise.resolve();const current=scanner;scanner=null;return current.stop().catch(()=>{}).then(()=>{try{current.clear()}catch(e){}})}
+
+let scanner=null;
+let starting=false;
+let finished=false;
+
+const startBtn=document.getElementById('startBtn');
+const imageBtn=document.getElementById('imageBtn');
+const imageInput=document.getElementById('imageInput');
+const statusBox=document.getElementById('status');
+const readerBox=document.getElementById('reader');
+
+function setStatus(text,type){
+ statusBox.textContent=text;
+ statusBox.className='status '+(type||'');
+}
+
+async function stopCamera(){
+ const current=scanner;
+ scanner=null;
+
+ if(!current)return;
+
+ try{
+  if(current.isScanning)await current.stop();
+ }catch(e){}
+
+ try{
+  current.clear();
+ }catch(e){}
+}
+
+function resetButtons(){
+ startBtn.disabled=false;
+ imageBtn.disabled=false;
+}
 
 async function sendDecoded(decoded){
- if(finished)return;finished=true;startBtn.disabled=true;imageBtn.disabled=true;status('تمت قراءة الرمز. جارٍ إرساله إلى PULSE 26...','success');
+ if(finished)return;
+
+ finished=true;
+ startBtn.disabled=true;
+ imageBtn.disabled=true;
+
+ setStatus('تمت قراءة الرمز. جارٍ إرساله إلى PULSE 26...','success');
+
  await stopCamera();
- if(!window.opener||window.opener.closed){status('تعذر العثور على نافذة PULSE 26 الأصلية. افتح الماسح من داخل حسابك.','error');finished=false;startBtn.disabled=false;imageBtn.disabled=false;return}
- window.opener.postMessage({type:'PULSE26_QR_SCANNED',payload:String(decoded)},'*');
- status('تم إرسال الرمز إلى PULSE 26. جارٍ اعتماد الحضور...','success');setTimeout(()=>window.close(),1400);
+
+ if(!window.opener||window.opener.closed){
+  setStatus('لم يتم العثور على نافذة PULSE 26. افتح الماسح من داخل حسابك ثم أعد المحاولة.','error');
+  finished=false;
+  resetButtons();
+  return;
+ }
+
+ window.opener.postMessage({
+  type:'PULSE26_QR_SCANNED',
+  payload:String(decoded)
+ },'*');
+
+ setStatus('تم إرسال الرمز بنجاح. ارجع إلى نافذة PULSE 26.','success');
+
+ setTimeout(()=>{
+  window.close();
+ },900);
 }
+
 async function scanImage(file){
- if(!file)return;if(!window.Html5Qrcode){status('تعذر تحميل مكتبة قراءة الصور. تحقق من الإنترنت.','error');return}
- imageBtn.disabled=true;startBtn.disabled=true;status('جارٍ قراءة رمز QR من الصورة...');
- let reader;
- try{reader=new Html5Qrcode('reader');const decoded=await reader.scanFile(file,true);await sendDecoded(decoded)}
- catch(err){status('لم نعثر على رمز QR واضح في الصورة. جرّب صورة أوضح وبإضاءة جيدة.','error');imageBtn.disabled=false;startBtn.disabled=false}
- finally{if(reader){try{reader.clear()}catch(e){}}}
+ if(!file)return;
+
+ if(!window.Html5Qrcode){
+  setStatus('تعذر تحميل مكتبة قراءة QR. تحقق من الإنترنت ثم أعد فتح الصفحة.','error');
+  return;
+ }
+
+ imageBtn.disabled=true;
+ startBtn.disabled=true;
+
+ setStatus('جارٍ قراءة رمز QR من الصورة...');
+
+ let imageScanner=null;
+
+ try{
+  imageScanner=new Html5Qrcode('reader');
+
+  const decoded=await imageScanner.scanFile(file,true);
+
+  try{
+   imageScanner.clear();
+  }catch(e){}
+
+  await sendDecoded(decoded);
+
+ }catch(err){
+
+  try{
+   if(imageScanner)imageScanner.clear();
+  }catch(e){}
+
+  setStatus('لم يتم العثور على رمز QR واضح في الصورة. جرّب صورة أوضح وكاملة الرمز.','error');
+
+  resetButtons();
+ }
 }
-imageBtn.addEventListener('click',()=>imageInput.click());
-imageInput.addEventListener('change',()=>{const file=imageInput.files&&imageInput.files[0];if(file)scanImage(file);imageInput.value=''});
+
+imageBtn.addEventListener('click',()=>{
+ imageInput.click();
+});
+
+imageInput.addEventListener('change',()=>{
+ const file=imageInput.files&&imageInput.files[0];
+
+ if(file)scanImage(file);
+
+ imageInput.value='';
+});
+
+function cameraErrorMessage(err){
+ const name=err&&err.name;
+
+ if(name==='NotAllowedError'||name==='SecurityError'){
+  return 'إذن الكاميرا مرفوض. افتح إعدادات الموقع بجوار العنوان واسمح بالكاميرا، ثم أعد المحاولة.';
+ }
+
+ if(name==='NotFoundError'||name==='DevicesNotFoundError'){
+  return 'لم يتم العثور على كاميرا في الجهاز.';
+ }
+
+ if(name==='NotReadableError'||name==='TrackStartError'){
+  return 'الكاميرا مشغولة بتطبيق آخر. أغلق تطبيق الكاميرا أو أي تطبيق يستخدمها.';
+ }
+
+ if(name==='OverconstrainedError'||name==='ConstraintNotSatisfiedError'){
+  return 'تعذر تشغيل الكاميرا بالإعداد المطلوب. سنحاول اختيار كاميرا أخرى.';
+ }
+
+ return 'تعذر تشغيل الكاميرا. تأكد من فتح الرابط عبر HTTPS والسماح للمتصفح باستخدام الكاميرا.';
+}
+
+async function startWithConfig(cameraConfig){
+
+ scanner=new Html5Qrcode('reader',{
+  verbose:false,
+  formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE]
+ });
+
+ const config={
+  fps:12,
+
+  qrbox:(width,height)=>{
+   const side=Math.floor(
+    Math.min(
+     width,
+     height,
+     Math.max(220,Math.min(300,window.innerWidth-72))
+    )
+   );
+
+   return {
+    width:side,
+    height:side
+   };
+  },
+
+  aspectRatio:1.333333,
+  disableFlip:false
+ };
+
+ await scanner.start(
+  cameraConfig,
+  config,
+
+  async decoded=>{
+   await sendDecoded(decoded);
+  },
+
+  ()=>{}
+ );
+
+ try{
+  const video=readerBox.querySelector('video');
+
+  if(video){
+   video.setAttribute('playsinline','true');
+   video.setAttribute('autoplay','true');
+   video.muted=true;
+  }
+
+  const track=video&&video.srcObject&&video.srcObject.getVideoTracks()[0];
+
+  if(track&&track.applyConstraints){
+   await track.applyConstraints({
+    advanced:[{
+     focusMode:'continuous'
+    }]
+   });
+  }
+
+ }catch(e){}
+}
 
 async function startCamera(){
+
  if(starting||scanner||finished)return;
- if(!window.Html5Qrcode){status('تعذر تحميل مكتبة الماسح. تحقق من اتصال الإنترنت ثم أعد فتح الصفحة.','error');return}
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status('المتصفح لا يدعم تشغيل الكاميرا هنا. افتح الصفحة في Chrome عبر HTTPS.','error');return}
- starting=true;startBtn.disabled=true;imageBtn.disabled=true;status('جارٍ طلب إذن الكاميرا...');
+
+ if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  setStatus('الكاميرا تحتاج رابط HTTPS وفتح الصفحة في Chrome مباشرة.','error');
+  return;
+ }
+
+ if(!window.Html5Qrcode){
+  setStatus('مكتبة الماسح لم تُحمّل. تحقق من الإنترنت وأعد فتح الصفحة.','error');
+  return;
+ }
+
+ starting=true;
+ startBtn.disabled=true;
+
+ setStatus('جارٍ طلب إذن الكاميرا...');
+
+ let firstError=null;
+
  try{
-  scanner=new Html5Qrcode('reader',{verbose:false});
-  const config={fps:15,qrbox:(w,h)=>{const side=Math.max(180,Math.min(280,Math.floor(Math.min(w,h)*0.72)));return {width:side,height:side}},aspectRatio:1.0,disableFlip:false};
+
   try{
-   await scanner.start({facingMode:'environment'},config,async decoded=>{await sendDecoded(decoded)},()=>{});
-  }catch(firstError){
-   // Some Android browsers reject facingMode even though a camera is available.
-   try{await scanner.clear()}catch(e){}
-   scanner=new Html5Qrcode('reader',{verbose:false});
-   const cameras=await Html5Qrcode.getCameras();
-   if(!cameras||!cameras.length)throw firstError;
-   const back=cameras.find(c=>/back|rear|environment|خلف/i.test(c.label||''))||cameras[cameras.length-1];
-   await scanner.start(back.id,config,async decoded=>{await sendDecoded(decoded)},()=>{});
+
+   await startWithConfig({
+    facingMode:'environment'
+   });
+
+  }catch(e){
+
+   firstError=e;
+
+   await stopCamera();
+
+   let cameras=[];
+
+   try{
+    cameras=await Html5Qrcode.getCameras();
+   }catch(enumError){}
+
+   if(!cameras||!cameras.length){
+    throw firstError;
+   }
+
+   const rear=cameras.find(c=>
+    /back|rear|environment|خلف/i.test(c.label||'')
+   );
+
+   const selected=rear||cameras[cameras.length-1];
+
+   await startWithConfig(selected.id);
   }
-  status('الكاميرا تعمل الآن. وجّه الإطار نحو رمز QR وانتظر ثبات الصورة.','success');
+
+  setStatus(
+   'الكاميرا تعمل الآن. ضع رمز QR داخل الإطار وقرّبه حتى يتم المسح.',
+   'success'
+  );
+
  }catch(err){
-  if(scanner){try{await scanner.clear()}catch(e){}scanner=null}
-  const n=err&&err.name;let msg='تعذر تشغيل الكاميرا. تأكد من السماح باستخدامها.';
-  if(n==='NotAllowedError'||n==='SecurityError')msg='لم تسمح للمتصفح باستخدام الكاميرا. افتح إعدادات الموقع واسمح بالكاميرا ثم أعد المحاولة.';
-  else if(n==='NotFoundError')msg='لم يتم العثور على كاميرا في هذا الجهاز.';
-  else if(n==='NotReadableError')msg='الكاميرا مستخدمة بواسطة تطبيق آخر. أغلقه وحاول مجدداً.';
-  else if(String(err&&err.message||'').toLowerCase().includes('permission'))msg='إذن الكاميرا غير متاح. اسمح باستخدام الكاميرا من إعدادات Chrome.';
-  status(msg,'error');startBtn.disabled=false;imageBtn.disabled=false;
- }finally{starting=false}
+
+  await stopCamera();
+
+  setStatus(
+   cameraErrorMessage(err||firstError),
+   'error'
+  );
+
+  resetButtons();
+
+ }finally{
+  starting=false;
+ }
 }
+
 startBtn.addEventListener('click',startCamera);
-document.getElementById('closeBtn').addEventListener('click',()=>{stopCamera().finally(()=>window.close())});
-window.addEventListener('beforeunload',()=>{if(scanner){try{scanner.stop()}catch(e){}}});
+
+document.getElementById('closeBtn').addEventListener('click',async()=>{
+ await stopCamera();
+ window.close();
+});
+
+window.addEventListener('pagehide',()=>{
+ if(scanner){
+  try{
+   scanner.stop();
+  }catch(e){}
+ }
+});
 </script>
+
 </body>
 </html>
