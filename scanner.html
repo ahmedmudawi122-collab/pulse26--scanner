@@ -39,7 +39,7 @@ async function sendDecoded(decoded){
  await stopCamera();
  if(!window.opener||window.opener.closed){status('تعذر العثور على نافذة PULSE 26 الأصلية. افتح الماسح من داخل حسابك.','error');finished=false;startBtn.disabled=false;imageBtn.disabled=false;return}
  window.opener.postMessage({type:'PULSE26_QR_SCANNED',payload:String(decoded)},'*');
- status('تم إرسال الرمز. يمكنك الرجوع إلى نافذة PULSE 26.','success');setTimeout(()=>window.close(),900);
+ status('تم إرسال الرمز إلى PULSE 26. جارٍ اعتماد الحضور...','success');setTimeout(()=>window.close(),1400);
 }
 async function scanImage(file){
  if(!file)return;if(!window.Html5Qrcode){status('تعذر تحميل مكتبة قراءة الصور. تحقق من الإنترنت.','error');return}
@@ -56,19 +56,30 @@ async function startCamera(){
  if(starting||scanner||finished)return;
  if(!window.Html5Qrcode){status('تعذر تحميل مكتبة الماسح. تحقق من اتصال الإنترنت ثم أعد فتح الصفحة.','error');return}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status('المتصفح لا يدعم تشغيل الكاميرا هنا. افتح الصفحة في Chrome عبر HTTPS.','error');return}
- starting=true;startBtn.disabled=true;status('جارٍ طلب إذن الكاميرا...');
+ starting=true;startBtn.disabled=true;imageBtn.disabled=true;status('جارٍ طلب إذن الكاميرا...');
  try{
-  scanner=new Html5Qrcode('reader');
-  await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:240,height:240},aspectRatio:1.0},async decoded=>{
-   await sendDecoded(decoded);
-  },()=>{});
-  status('الكاميرا تعمل. وجّهها نحو رمز QR.','success');
+  scanner=new Html5Qrcode('reader',{verbose:false});
+  const config={fps:15,qrbox:(w,h)=>{const side=Math.max(180,Math.min(280,Math.floor(Math.min(w,h)*0.72)));return {width:side,height:side}},aspectRatio:1.0,disableFlip:false};
+  try{
+   await scanner.start({facingMode:'environment'},config,async decoded=>{await sendDecoded(decoded)},()=>{});
+  }catch(firstError){
+   // Some Android browsers reject facingMode even though a camera is available.
+   try{await scanner.clear()}catch(e){}
+   scanner=new Html5Qrcode('reader',{verbose:false});
+   const cameras=await Html5Qrcode.getCameras();
+   if(!cameras||!cameras.length)throw firstError;
+   const back=cameras.find(c=>/back|rear|environment|خلف/i.test(c.label||''))||cameras[cameras.length-1];
+   await scanner.start(back.id,config,async decoded=>{await sendDecoded(decoded)},()=>{});
+  }
+  status('الكاميرا تعمل الآن. وجّه الإطار نحو رمز QR وانتظر ثبات الصورة.','success');
  }catch(err){
-  scanner=null;const n=err&&err.name;let msg='تعذر تشغيل الكاميرا. تأكد من السماح باستخدامها.';
-  if(n==='NotAllowedError'||n==='SecurityError')msg='لم تسمح للمتصفح باستخدام الكاميرا. اضغط رمز القفل بجوار العنوان واسمح بالكاميرا.';
+  if(scanner){try{await scanner.clear()}catch(e){}scanner=null}
+  const n=err&&err.name;let msg='تعذر تشغيل الكاميرا. تأكد من السماح باستخدامها.';
+  if(n==='NotAllowedError'||n==='SecurityError')msg='لم تسمح للمتصفح باستخدام الكاميرا. افتح إعدادات الموقع واسمح بالكاميرا ثم أعد المحاولة.';
   else if(n==='NotFoundError')msg='لم يتم العثور على كاميرا في هذا الجهاز.';
   else if(n==='NotReadableError')msg='الكاميرا مستخدمة بواسطة تطبيق آخر. أغلقه وحاول مجدداً.';
-  status(msg,'error');startBtn.disabled=false;
+  else if(String(err&&err.message||'').toLowerCase().includes('permission'))msg='إذن الكاميرا غير متاح. اسمح باستخدام الكاميرا من إعدادات Chrome.';
+  status(msg,'error');startBtn.disabled=false;imageBtn.disabled=false;
  }finally{starting=false}
 }
 startBtn.addEventListener('click',startCamera);
