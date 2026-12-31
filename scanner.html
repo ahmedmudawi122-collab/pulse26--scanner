@@ -41,13 +41,89 @@ async function sendDecoded(decoded){
  window.opener.postMessage({type:'PULSE26_QR_SCANNED',payload:String(decoded)},'*');
  status('تم إرسال الرمز إلى PULSE 26. جارٍ اعتماد الحضور...','success');setTimeout(()=>window.close(),1400);
 }
+// Prepare several image versions so QR codes can be read from large,
+// compressed, dark, or slightly blurred gallery photos.
+async function loadImageForProcessing(file){
+ if(window.createImageBitmap){
+  try{return await createImageBitmap(file)}catch(e){}
+ }
+ return await new Promise((resolve,reject)=>{
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};
+  img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('تعذر فتح الصورة'))};
+  img.src=url;
+ });
+}
+function canvasToImageFile(canvas,name){
+ return new Promise((resolve,reject)=>canvas.toBlob(blob=>{
+  if(!blob){reject(new Error('تعذر تجهيز الصورة'));return}
+  try{resolve(new File([blob],name,{type:'image/jpeg',lastModified:Date.now()}))}
+  catch(e){reject(e)}
+ },'image/jpeg',0.94));
+}
+async function makeImageVariants(file){
+ const variants=[file];
+ let source;
+ try{source=await loadImageForProcessing(file)}catch(e){return variants}
+ const sw=source.width||source.naturalWidth,sh=source.height||source.naturalHeight;
+ if(!sw||!sh)return variants;
+ // Keep a practical maximum size while enlarging small screenshots/photos.
+ const maxSide=2000,minSide=1200;
+ let scale=Math.min(1,maxSide/Math.max(sw,sh));
+ if(Math.max(sw,sh)<minSide)scale=Math.min(2.5,minSide/Math.max(sw,sh));
+ const w=Math.max(1,Math.round(sw*scale)),h=Math.max(1,Math.round(sh*scale));
+ const base=document.createElement('canvas');base.width=w;base.height=h;
+ const bctx=base.getContext('2d',{willReadFrequently:true});
+ bctx.imageSmoothingEnabled=true;bctx.imageSmoothingQuality='high';
+ bctx.drawImage(source,0,0,w,h);
+ try{variants.push(await canvasToImageFile(base,'pulse26-resized.jpg'))}catch(e){}
+ // Grayscale + contrast often helps QR readers with dim or tinted photos.
+ try{
+  const gray=document.createElement('canvas');gray.width=w;gray.height=h;
+  const gctx=gray.getContext('2d',{willReadFrequently:true});gctx.drawImage(base,0,0);
+  const image=gctx.getImageData(0,0,w,h),d=image.data;
+  let total=0;
+  for(let i=0;i<d.length;i+=4){const v=(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114);total+=v;}
+  const avg=total/(d.length/4),factor=avg<105?1.55:1.28;
+  for(let i=0;i<d.length;i+=4){let v=(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114);v=Math.max(0,Math.min(255,(v-128)*factor+128));d[i]=d[i+1]=d[i+2]=v;}
+  gctx.putImageData(image,0,0);
+  variants.push(await canvasToImageFile(gray,'pulse26-contrast.jpg'));
+  // A high-contrast black/white copy is a final fallback.
+  const bw=document.createElement('canvas');bw.width=w;bw.height=h;
+  const x=bw.getContext('2d',{willReadFrequently:true});x.drawImage(gray,0,0);
+  const pixels=x.getImageData(0,0,w,h),pd=pixels.data;let sum=0;
+  for(let i=0;i<pd.length;i+=4)sum+=pd[i];
+  const threshold=sum/(pd.length/4);
+  for(let i=0;i<pd.length;i+=4){const v=pd[i]>=threshold?255:0;pd[i]=pd[i+1]=pd[i+2]=v;}
+  x.putImageData(pixels,0,0);
+  variants.push(await canvasToImageFile(bw,'pulse26-bw.jpg'));
+ }catch(e){}
+ if(source.close)source.close();
+ return variants;
+}
 async function scanImage(file){
- if(!file)return;if(!window.Html5Qrcode){status('تعذر تحميل مكتبة قراءة الصور. تحقق من الإنترنت.','error');return}
- imageBtn.disabled=true;startBtn.disabled=true;status('جارٍ قراءة رمز QR من الصورة...');
- let reader;
- try{reader=new Html5Qrcode('reader');const decoded=await reader.scanFile(file,true);await sendDecoded(decoded)}
- catch(err){status('لم نعثر على رمز QR واضح في الصورة. جرّب صورة أوضح وبإضاءة جيدة.','error');imageBtn.disabled=false;startBtn.disabled=false}
- finally{if(reader){try{reader.clear()}catch(e){}}}
+ if(!file)return;
+ if(!window.Html5Qrcode){status('تعذر تحميل مكتبة قراءة الصور. تحقق من الإنترنت.','error');return}
+ if(!/^image\//i.test(file.type||'')){status('اختر ملف صورة صالحاً من المعرض.','error');return}
+ if(file.size>25*1024*1024){status('حجم الصورة كبير جداً. اختر صورة أقل من 25 ميجابايت.','error');return}
+ imageBtn.disabled=true;startBtn.disabled=true;status('جارٍ تجهيز الصورة ومحاولة قراءة رمز QR...');
+ let lastError=null;
+ try{
+  const variants=await makeImageVariants(file);
+  for(let i=0;i<variants.length;i++){
+   let imageScanner=null;
+   status(i===0?'جارٍ قراءة الصورة...':`لم يظهر الرمز بعد؛ نجرب تحسين الصورة (${i+1}/${variants.length})...`);
+   try{
+    imageScanner=new Html5Qrcode('reader',{verbose:false,formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE]});
+    const decoded=await imageScanner.scanFile(variants[i],false);
+    await sendDecoded(decoded);
+    return;
+   }catch(err){lastError=err}
+   finally{if(imageScanner){try{imageScanner.clear()}catch(e){}}}
+  }
+  status('لم نتمكن من قراءة رمز QR من الصورة. تأكد أن الرمز كامل وغير مقصوص، وجرّب لقطة شاشة أو صورة أقرب وأكثر وضوحاً.','error');
+ }catch(err){status('حدث خطأ أثناء معالجة الصورة. جرّب صورة أخرى من المعرض.','error')}
+ finally{if(!finished){imageBtn.disabled=false;startBtn.disabled=false}}
 }
 imageBtn.addEventListener('click',()=>imageInput.click());
 imageInput.addEventListener('change',()=>{const file=imageInput.files&&imageInput.files[0];if(file)scanImage(file);imageInput.value=''});
