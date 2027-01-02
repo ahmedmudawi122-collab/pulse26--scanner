@@ -43,13 +43,13 @@ async function sendDecoded(decoded){
  let delivered=false;
  // Embedded mode: send directly to the parent page (the active student session).
  if(window.parent&&window.parent!==window){
-  try{window.parent.postMessage(packet,'https://ahmedmudawi122-collab.github.io');delivered=true;}catch(e){}
+  try{window.parent.postMessage(packet,'*');delivered=true;}catch(e){}
  }else if('BroadcastChannel' in window){
   try{const channel=new BroadcastChannel('PULSE26_QR_CHANNEL');channel.postMessage(packet);channel.close();delivered=true;}catch(e){}
  }
  // Compatibility fallback for a scanner opened as a separate popup.
  if(!delivered&&window.opener&&!window.opener.closed){
-  try{window.opener.postMessage(packet,'https://ahmedmudawi122-collab.github.io');delivered=true;}catch(e){}
+  try{window.opener.postMessage(packet,'*');delivered=true;}catch(e){}
  }
  if(!delivered){
   status('تعذر إرسال الرمز إلى PULSE 26. ارجع إلى حسابك وافتح الماسح من داخله ثم حاول مجدداً.','error');
