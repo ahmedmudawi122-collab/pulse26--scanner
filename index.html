@@ -178,6 +178,13 @@ window.addEventListener('message',function(event){
  if(!frame||event.source!==frame.contentWindow)return;
  receiveScannedQr(event.data);
 });
+// Receive QR codes from the standalone scanner page (same-origin BroadcastChannel).
+if('BroadcastChannel' in window){
+ try{
+  const pulseQrChannel=new BroadcastChannel('PULSE26_QR_CHANNEL');
+  pulseQrChannel.addEventListener('message',function(event){receiveScannedQr(event.data)});
+ }catch(e){console.warn('PULSE26 QR channel unavailable:',e)}
+}
 function message(id,text,type){const b=el(id);b.textContent=text;b.className='message '+type}
 function clearMessage(id){const b=el(id);b.textContent='';b.className='message'}
 function showOnly(id){['authCard','studentPanel','adminGate','adminPanel','reportPanel'].forEach(x=>el(x).classList.add('hidden'));el(id).classList.remove('hidden')}
