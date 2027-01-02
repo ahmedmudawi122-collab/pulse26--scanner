@@ -35,20 +35,29 @@ function status(text,type){statusBox.textContent=text;statusBox.className='statu
 function stopCamera(){if(!scanner)return Promise.resolve();const current=scanner;scanner=null;return current.stop().catch(()=>{}).then(()=>{try{current.clear()}catch(e){}})}
 
 async function sendDecoded(decoded){
- if(finished)return;finished=true;startBtn.disabled=true;imageBtn.disabled=true;status('تمت قراءة الرمز. جارٍ إرساله إلى PULSE 26...','success');
+ if(finished)return;
+ finished=true;startBtn.disabled=true;imageBtn.disabled=true;
+ status('تمت قراءة الرمز. جارٍ إرساله إلى PULSE 26...','success');
  await stopCamera();
  const packet={type:'PULSE26_QR_SCANNED',payload:String(decoded)};
  let delivered=false;
- // BroadcastChannel works even when Android opens the scanner as a standalone PWA window.
- if('BroadcastChannel' in window){
+ // Embedded mode: send directly to the parent page (the active student session).
+ if(window.parent&&window.parent!==window){
+  try{window.parent.postMessage(packet,'https://ahmedmudawi122-collab.github.io');delivered=true;}catch(e){}
+ }else if('BroadcastChannel' in window){
   try{const channel=new BroadcastChannel('PULSE26_QR_CHANNEL');channel.postMessage(packet);channel.close();delivered=true;}catch(e){}
  }
- // Keep the original popup path as a compatibility fallback.
+ // Compatibility fallback for a scanner opened as a separate popup.
  if(!delivered&&window.opener&&!window.opener.closed){
   try{window.opener.postMessage(packet,'https://ahmedmudawi122-collab.github.io');delivered=true;}catch(e){}
  }
- if(!delivered){status('تعذر إرسال الرمز إلى PULSE 26. ارجع إلى حسابك وافتح الماسح من داخله ثم حاول مجدداً.','error');finished=false;startBtn.disabled=false;imageBtn.disabled=false;return}
- status('تم إرسال الرمز إلى PULSE 26. جارٍ التحقق من الحضور...','success');setTimeout(()=>window.close(),1200);
+ if(!delivered){
+  status('تعذر إرسال الرمز إلى PULSE 26. ارجع إلى حسابك وافتح الماسح من داخله ثم حاول مجدداً.','error');
+  finished=false;startBtn.disabled=false;imageBtn.disabled=false;return;
+ }
+ status('تم إرسال الرمز إلى PULSE 26. جارٍ التحقق من تسجيل الحضور...','success');
+ // Do not close the containing PWA or iframe.
+ if(window.parent===window)setTimeout(()=>window.close(),1200);
 }
 async function scanImage(file){
  if(!file)return;if(!window.Html5Qrcode){status('تعذر تحميل مكتبة قراءة الصور. تحقق من الإنترنت.','error');return}
