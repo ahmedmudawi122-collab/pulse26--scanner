@@ -126,7 +126,11 @@ input::placeholder{color:#71859e}.input-wrap input{padding-left:48px}
   <div id="profileRecoveryMessage" class="message" style="margin-top:10px"></div>
  </div>
 <div class="section-title">تسجيل حضور اليوم</div><div class="notice">امسح رمز QR الذي تعرضه الإدارة أو المشرف لتسجيل حضورك لهذا اليوم. لا يمكن تسجيل الحضور مرتين في اليوم نفسه.</div>
- <button class="primary-btn" onclick="openScanner()">فتح ماسح QR</button><div id="scannerArea" class="hidden"><div class="notice">سيتم فتح ماسح الكاميرا في نافذة مستقلة. بعد المسح ستعود نتيجة الحضور تلقائياً إلى PULSE 26.</div><button class="secondary-btn" onclick="stopScanner()">إغلاق نافذة الماسح</button></div><div id="scanMessage" class="message"></div>
+ <button class="primary-btn" onclick="openScanner()">فتح ماسح QR</button><div id="scannerArea" class="hidden">
+ <div class="notice">امسح رمز QR بالكاميرا أو اختر صورة من معرض الهاتف. ستصل النتيجة مباشرة إلى حسابك.</div>
+ <iframe id="scannerFrame" src="about:blank" title="ماسح PULSE 26" allow="camera; microphone" style="width:100%;height:620px;border:1px solid #6faeff44;border-radius:16px;background:#071326;margin-top:10px"></iframe>
+ <button class="secondary-btn" type="button" onclick="stopScanner()" style="margin-top:10px">إغلاق الماسح</button>
+ </div><div id="scanMessage" class="message"></div>
  <div class="section-title">سجل الحضور والغياب</div><div class="table-wrap"><table><thead><tr><th>اليوم</th><th>التاريخ</th><th>الحالة</th><th>الوقت</th></tr></thead><tbody id="studentHistory"><tr><td colspan="3">لا توجد سجلات بعد.</td></tr></tbody></table></div>
  <div class="action-grid"><button class="secondary-btn" onclick="refreshStudent()">تحديث البيانات</button><button class="secondary-btn hidden" id="adminEntryBtn" onclick="openAdminGate()">لوحة التحكم</button><button class="danger-btn" onclick="logoutAction()">تسجيل الخروج</button></div><div class="footer">POWERED BY <strong>ARCHIVE 26</strong></div>
 </section>
@@ -167,9 +171,13 @@ function callServer(name,args,success,failure){
  .catch(err=>fail(err));
 }
 function receiveScannedQr(data){if(!data||data.type!=='PULSE26_QR_SCANNED'||typeof data.payload!=='string'||!data.payload||data.payload.length>500)return;if(!currentToken){message('scanMessage','انتهت جلسة الدخول. سجّل الدخول مرة أخرى.','error');return}scannerWindow=null;el('scannerArea').classList.add('hidden');message('scanMessage','تم مسح الرمز. جارٍ التحقق وتسجيل الحضور...','success');callServer('submitAttendance',[currentToken,data.payload],function(r){if(r&&r.success){message('scanMessage',r.message+(r.time?' • '+r.day+' '+r.date+' • '+r.time:''),'success');refreshStudent()}else message('scanMessage',r&&r.message?r.message:'تعذر تسجيل الحضور.','error')},function(e){message('scanMessage',e.message||'تعذر الاتصال بالخادم.','error')})}
-// Same-origin channel supports Android standalone/PWA launches where window.opener is unavailable.
-if('BroadcastChannel' in window){try{const qrChannel=new BroadcastChannel('PULSE26_QR_CHANNEL');qrChannel.onmessage=function(event){receiveScannedQr(event.data)}}catch(e){}}
-window.addEventListener('message',function(event){if(event.origin!==SCANNER_ORIGIN)return;if(!scannerWindow||event.source!==scannerWindow)return;receiveScannedQr(event.data)});
+// Receive QR directly from the embedded scanner frame.
+window.addEventListener('message',function(event){
+ if(event.origin!==SCANNER_ORIGIN)return;
+ const frame=el('scannerFrame');
+ if(!frame||event.source!==frame.contentWindow)return;
+ receiveScannedQr(event.data);
+});
 function message(id,text,type){const b=el(id);b.textContent=text;b.className='message '+type}
 function clearMessage(id){const b=el(id);b.textContent='';b.className='message'}
 function showOnly(id){['authCard','studentPanel','adminGate','adminPanel','reportPanel'].forEach(x=>el(x).classList.add('hidden'));el(id).classList.remove('hidden')}
@@ -203,8 +211,22 @@ function saveProfileRecovery(){const questionId=el('profileRecoveryQuestion').va
 function loadStudentDashboard(){showOnly('studentPanel');el('studentName').textContent=currentStudent.name||'طالب PULSE 26';el('studentId').textContent=currentStudent.studentId||'—';el('studentDepartment').textContent=currentStudent.department||'—';el('studentLevel').textContent=currentStudent.level||'—';el('adminEntryBtn').classList.toggle('hidden',currentRole==='student');refreshStudent()}
 function refreshStudent(){callServer('getStudentDashboard',[currentToken],r=>{if(!r||!r.success){message('scanMessage',r?.message||'تعذر تحديث البيانات.','error');return}const s=r.stats;el('presentCount').textContent=s.present;el('absentCount').textContent=s.absent;el('totalCount').textContent=s.total;el('percentage').textContent=s.percentage+'%';el('todayStatus').textContent='حالة حضور اليوم: '+r.todayStatus+(r.todayTime&&r.todayTime!=='—'?' • الساعة '+r.todayTime:'');el('studentHistory').innerHTML=r.history.length?r.history.map(x=>'<tr><td>'+escapeHtml(x.day||'—')+'</td><td>'+escapeHtml(x.date)+'</td><td><span class="status '+(x.status==='حاضر'?'present':'absent')+'">'+escapeHtml(x.status)+'</span></td><td>'+escapeHtml(x.time)+'</td></tr>').join(''):'<tr><td colspan="4">لا توجد أيام حضور معتمدة حتى الآن.</td></tr>'},e=>message('scanMessage',e.message,'error'))}
 function escapeHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function openScanner(){clearMessage('scanMessage');if(!currentToken){message('scanMessage','انتهت جلسة الدخول. سجّل الدخول مرة أخرى.','error');return}el('scannerArea').classList.remove('hidden');try{scannerWindow=window.open(SCANNER_URL,'PULSE26_QR_SCANNER');if(!scannerWindow){message('scanMessage','المتصفح منع النافذة الجديدة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مجدداً.','error');return}message('scanMessage','افتح نافذة الماسح واضغط «تشغيل الكاميرا». بعد المسح ستظهر النتيجة هنا تلقائياً.','success')}catch(e){scannerWindow=null;message('scanMessage','تعذر فتح ماسح QR. تحقق من اتصال الإنترنت وحاول مجدداً.','error')}}
-function stopScanner(){el('scannerArea').classList.add('hidden');if(scannerWindow&&!scannerWindow.closed){try{scannerWindow.close()}catch(e){}}scannerWindow=null}
+function openScanner(){
+ clearMessage('scanMessage');
+ if(!currentToken){message('scanMessage','انتهت جلسة الدخول. سجّل الدخول مرة أخرى.','error');return}
+ el('scannerArea').classList.remove('hidden');
+ const frame=el('scannerFrame');
+ if(!frame){message('scanMessage','تعذر تجهيز نافذة الماسح. حدّث الصفحة وحاول مجدداً.','error');return}
+ frame.src=SCANNER_URL+'?embedded=1&v=20270102-2';
+ message('scanMessage','الماسح جاهز داخل الموقع. شغّل الكاميرا أو اختر صورة QR.','success');
+}
+function stopScanner(){
+ const frame=el('scannerFrame');
+ if(frame)frame.src='about:blank';
+ el('scannerArea').classList.add('hidden');
+ scannerWindow=null;
+
+}
 function openAdminGate(){stopScanner();showOnly('adminGate');clearMessage('gateMessage');el('gateForm').classList.remove('hidden');el('adminPassword').value='';callServer('adminPasswordIsSet',[],set=>{if(set){el('gateTitle').textContent='دخول لوحة التحكم';el('gateSubtitle').textContent='أدخل كلمة مرور الإدارة للمتابعة';el('gateLabel').textContent='كلمة مرور لوحة التحكم';el('gateBtn').textContent='دخول لوحة التحكم'}else if(currentRole==='owner'){el('gateTitle').textContent='إعداد لوحة المالك';el('gateSubtitle').textContent='أنشئ كلمة مرور خاصة بلوحة التحكم';el('gateLabel').textContent='كلمة المرور الجديدة';el('gateBtn').textContent='حفظ كلمة المرور'}else{message('gateMessage','لم يقم المالك بإعداد كلمة مرور لوحة التحكم بعد.','error');el('gateForm').classList.add('hidden')}},e=>message('gateMessage',e.message,'error'))}
 function adminGateAction(ev){ev.preventDefault();const password=el('adminPassword').value;if(password.length<8){message('gateMessage','كلمة المرور يجب أن تكون 8 أحرف على الأقل.','error');return}setButton('gateBtn',true,'جارٍ التحقق...');callServer('adminPasswordIsSet',[],isSet=>{const method=isSet?'unlockAdmin':'setupAdminPassword';callServer(method,[currentToken,password],r=>{setButton('gateBtn',false,isSet?'دخول لوحة التحكم':'حفظ كلمة المرور');if(!r||!r.success){message('gateMessage',r?.message||'تعذر التحقق.','error');return}el('adminPassword').value='';openAdminPanel()},e=>{setButton('gateBtn',false,'متابعة');message('gateMessage',e.message,'error')})},e=>{setButton('gateBtn',false,'متابعة');message('gateMessage',e.message,'error')})}
 function backToStudent(){showOnly('studentPanel')}
